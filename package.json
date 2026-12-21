@@ -5,7 +5,8 @@
   "description": "REST API for a clinic booking system built with Node.js, Express, PostgreSQL and Sequelize.",
   "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js",
+    "start": "node src/scripts/migrate.js && node src/scripts/seed.js && node src/server.js",
+    "start:server": "node src/server.js",
     "dev": "nodemon src/server.js",
     "db:migrate": "node src/scripts/migrate.js",
     "db:migrate:undo": "node src/scripts/migrate.js --undo",

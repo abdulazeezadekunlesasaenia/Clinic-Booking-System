@@ -21,9 +21,10 @@ services:
     plan: free
     region: oregon
     buildCommand: npm ci
-    # The seed script is idempotent: it creates the admin account from
-    # ADMIN_* only when it does not exist yet.
-    startCommand: npm run db:migrate && npm run db:seed && npm start
+    # `npm start` applies pending migrations, runs the idempotent seed (which
+    # creates the admin account from ADMIN_* only when it is missing), then
+    # starts the API. Assumes a single instance.
+    startCommand: npm start
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV

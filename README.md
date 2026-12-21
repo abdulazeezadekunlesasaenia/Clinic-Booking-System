@@ -179,10 +179,13 @@ Demo credentials exist for local evaluation only. Set `SEED_DEMO_DATA=false` out
 ### 5. Start the API
 
 ```bash
-npm start          # node src/server.js
+npm start          # applies pending migrations, runs the idempotent seed, then starts the API
 # or
-npm run dev        # nodemon, reloads on file changes
+npm run start:server   # starts the API only (migrations/seed already applied)
+npm run dev            # nodemon, reloads on file changes
 ```
+
+`npm start` is deploy-safe on a single instance: migrations only apply what is pending and the seed only creates accounts that are missing. This lets a default Node host such as Render start the service with no custom start command.
 
 Check it is up:
 
@@ -977,13 +980,7 @@ The included [`render.yaml`](render.yaml) defines a free PostgreSQL database and
 3. Render reads `render.yaml`. When prompted, supply:
    - `ADMIN_PASSWORD` – a strong password for the seeded admin (`sync: false` marks it as a secret you enter in the dashboard);
    - optionally change `ADMIN_EMAIL` from `admin@example.com` to your preferred admin address.
-4. Render generates `JWT_SECRET`, injects `DATABASE_URL` from the created database, runs `npm ci`, then starts the service with:
-
-   ```bash
-   npm run db:migrate && npm run db:seed && npm start
-   ```
-
-   Both commands are safe to run on every deploy: migrations only apply what is pending and the seed only creates the admin if it is missing.
+4. Render generates `JWT_SECRET`, injects `DATABASE_URL` from the created database, runs `npm ci`, then starts the service with `npm start`. `npm start` applies pending migrations, runs the idempotent seed (creating the admin if missing) and starts the API, so every deploy is safe to repeat.
 5. Wait for the health check at `/health` to pass. The service URL (`https://<service-name>.onrender.com`) is shown in the dashboard.
 6. Verify:
 
@@ -999,25 +996,25 @@ Notes:
 - `render.yaml` sets `DB_SSL=false` because Render's internal same-region database URL does not require SSL. If you point `DATABASE_URL` at an external database that requires SSL, set `DB_SSL=true` (and `DB_SSL_REJECT_UNAUTHORIZED=false` only if its certificate is not trusted by Node).
 - `SEED_DEMO_DATA=false` in the blueprint so the demo provider/customer passwords are not created in production.
 - Free instance plans may spin down when idle; the first request after idling is slower. Adjust `plan` in `render.yaml` if you need always-on instances.
-- If you prefer manual setup instead of a Blueprint: create a PostgreSQL instance, create a Web Service from the repository with build command `npm ci` and start command `npm run db:migrate && npm run db:seed && npm start`, set the environment variables from [Environment variables](#environment-variables) (`NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`), and set the health check path to `/health`.
+- If you prefer manual setup instead of a Blueprint: create a PostgreSQL instance, create a Web Service from the repository with build command `npm ci` and start command `npm start`, set the environment variables from [Environment variables](#environment-variables) (`NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `DB_SSL=true` only if your database URL requires SSL), and set the health check path to `/health`.
 
 ### Option B — Railway (or any Node host)
 
 1. Create a project, add a PostgreSQL database and a service from this repository.
 2. Set the service variables: `NODE_ENV=production`, `DATABASE_URL` (from the Railway database), `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`. Railway usually injects `PORT`; the app reads it automatically.
-3. Set the start command to `npm run db:migrate && npm run db:seed && npm start`.
+3. Use the start command `npm start` (it applies migrations and the idempotent seed automatically).
 4. Expose the service (Railway can generate a public domain) and check `GET /health`.
 
 ### Option C — Docker (any container host)
 
-The included [`Dockerfile`](Dockerfile) builds a production image running as the non-root `node` user with production dependencies only (Umzug is a runtime dependency so migrations work without dev dependencies). Its default command runs migrations, the idempotent seed and then the API.
+The included [`Dockerfile`](Dockerfile) builds a production image running as the non-root `node` user with production dependencies only (Umzug is a runtime dependency so migrations work without dev dependencies). Its default command runs migrations, the idempotent seed and then `exec node src/server.js` so platform shutdown signals reach the graceful shutdown handler.
 
 ```bash
 docker build -t clinic-booking-api .
 docker run --rm -p 3000:3000 --env-file .env clinic-booking-api
 ```
 
-The database in `DATABASE_URL` must be reachable from inside the container. On Docker Desktop, `host.docker.internal` resolves to the host, so a local database URL would look like `postgres://postgres:postgres@host.docker.internal:5432/booking_api` (remember `DB_SSL=false`). In production, pass a hosted `DATABASE_URL` and the other variables with `-e` or your platform's secret manager. Assuming a single instance, the container migrates on start; for multiple replicas, run `npm run db:migrate` and `npm run db:seed` once as a separate release/pre-deploy step and change the service command to `npm start`.
+The database in `DATABASE_URL` must be reachable from inside the container. On Docker Desktop, `host.docker.internal` resolves to the host, so a local database URL would look like `postgres://postgres:postgres@host.docker.internal:5432/booking_api` (remember `DB_SSL=false`). In production, pass a hosted `DATABASE_URL` and the other variables with `-e` or your platform's secret manager. Assuming a single instance, the container migrates on start; for multiple replicas, run `npm run db:migrate` and `npm run db:seed` once as a separate release/pre-deploy step and change the service command to `npm run start:server`.
 
 ### After deploying
 

@@ -19,7 +19,8 @@ USER node
 EXPOSE 3000
 
 # On startup: apply pending migrations, create the admin account if missing
-# (the seed script is idempotent), then start the API.
+# (the seed script is idempotent), then start the API. `exec` keeps Node as
+# PID 1 so SIGTERM from the platform reaches the graceful shutdown handler.
 # Assumes a single instance; for multiple replicas run migrations as a
-# separate release/pre-deploy step instead.
-CMD ["sh", "-c", "npm run db:migrate && npm run db:seed && npm start"]
+# separate release/pre-deploy step and use `npm run start:server`.
+CMD ["sh", "-c", "node src/scripts/migrate.js && node src/scripts/seed.js && exec node src/server.js"]
