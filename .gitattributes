@@ -1,0 +1,9 @@
+# Normalize line endings in the repository; Windows scripts keep CRLF.
+* text=auto eol=lf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
