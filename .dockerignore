@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.*
+.git/
+.gitignore
+coverage/
+tests/
+postman/
+jest.config.js
+*.log
+*.md

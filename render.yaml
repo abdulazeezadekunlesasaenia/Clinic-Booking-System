@@ -1,0 +1,53 @@
+# Render Blueprint for the Clinic Booking API.
+#
+# Usage: push this repository to GitHub/GitLab, then in Render choose
+# "New +" -> "Blueprint" and select the repository. Render provisions the
+# PostgreSQL database and the web service, generates JWT_SECRET, and asks you
+# to fill in ADMIN_PASSWORD (and optionally ADMIN_EMAIL).
+#
+# Docs: https://render.com/docs/blueprint-spec
+
+databases:
+  - name: clinic-booking-db
+    databaseName: clinic_booking
+    user: clinic_booking
+    plan: free
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: clinic-booking-api
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci
+    # The seed script is idempotent: it creates the admin account from
+    # ADMIN_* only when it does not exist yet.
+    startCommand: npm run db:migrate && npm run db:seed && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: clinic-booking-db
+          property: connectionString
+      # Same-region internal Render connections do not require SSL.
+      # Set DB_SSL=true (and DB_SSL_REJECT_UNAUTHORIZED if needed) when using
+      # an external database URL that requires SSL.
+      - key: DB_SSL
+        value: "false"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 1d
+      - key: ADMIN_NAME
+        value: Clinic Admin
+      - key: ADMIN_EMAIL
+        value: admin@example.com
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SEED_DEMO_DATA
+        value: "false"
+      - key: CORS_ORIGIN
+        value: "*"
